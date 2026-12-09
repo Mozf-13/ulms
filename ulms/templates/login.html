@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Sign in{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-md-7 col-lg-5">
+    <h1 class="h3 mb-3">Sign in to the library</h1>
+    <div class="card shadow-sm mb-3">
+      <div class="card-body">
+        <form method="post" action="{{ url_for('login') }}">
+          {{ csrf_input() }}
+          <div class="mb-3">
+            <label class="form-label" for="email">University email</label>
+            <input class="form-control" id="email" name="email" type="email" required autofocus
+                   autocomplete="username">
+          </div>
+          <div class="mb-3">
+            <label class="form-label" for="password">Password</label>
+            <input class="form-control" id="password" name="password" type="password" required
+                   autocomplete="current-password">
+          </div>
+          <button class="btn btn-primary w-100">Sign in</button>
+        </form>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">Demo accounts</div>
+      <table class="table table-sm mb-0">
+        <thead><tr><th>Role</th><th>Email</th><th>Password</th></tr></thead>
+        <tbody>
+          <tr><td>Librarian</td><td>librarian@ulms.edu</td><td>librarian123</td></tr>
+          <tr><td>Student</td><td>student@ulms.edu</td><td>student123</td></tr>
+          <tr><td>Faculty</td><td>faculty@ulms.edu</td><td>faculty123</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

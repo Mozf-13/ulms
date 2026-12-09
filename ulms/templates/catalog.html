@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% block title %}Catalog{% endblock %}
+{% block content %}
+<h1 class="h3 mb-3">Library catalog</h1>
+
+{% if eligibility and eligibility.blocked %}
+<div class="alert alert-warning">
+  <strong>Borrowing is blocked for your account.</strong> {{ eligibility.reasons|join(' ') }}
+  Visit the library desk to return books or pay fines.
+</div>
+{% endif %}
+
+<form class="row g-2 mb-4" method="get" action="{{ url_for('catalog') }}">
+  <div class="col-md-6">
+    <input class="form-control" name="q" value="{{ q }}" placeholder="Search by title, author or ISBN"
+           aria-label="Search">
+  </div>
+  <div class="col-md-3">
+    <select class="form-select" name="category" aria-label="Category">
+      <option value="">All categories</option>
+      {% for c in categories %}
+      <option value="{{ c }}" {{ 'selected' if c == category }}>{{ c }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="col-md-3 d-flex gap-2">
+    <button class="btn btn-primary">Search</button>
+    <a class="btn btn-outline-secondary" href="{{ url_for('catalog') }}">Reset</a>
+  </div>
+</form>
+
+<div class="card shadow-sm">
+  <div class="table-responsive">
+    <table class="table table-hover mb-0">
+      <thead>
+        <tr>
+          <th>Title</th><th>Category</th><th>Year</th><th>Availability</th>
+          {% if current_user.role in BORROWER_ROLES %}<th class="text-end">Action</th>{% endif %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for b in books %}
+        <tr>
+          <td>
+            <div class="fw-semibold">{{ b.title }}</div>
+            <div class="small text-muted">{{ b.author }} &middot; ISBN {{ b.isbn }}</div>
+          </td>
+          <td>{{ b.category }}</td>
+          <td>{{ b.publication_year or '' }}</td>
+          <td>
+            {% if b.available_copies > 0 %}
+              <span class="badge text-bg-success">{{ b.available_copies }} of {{ b.total_copies }} available</span>
+            {% elif b.total_copies == 0 %}
+              <span class="badge text-bg-secondary">No copies yet</span>
+            {% else %}
+              <span class="badge text-bg-danger">All copies out</span>
+            {% endif %}
+            {% if b.waiting_count %}
+              <div class="small text-muted mt-1">{{ b.waiting_count }} waiting in queue</div>
+            {% endif %}
+          </td>
+          {% if current_user.role in BORROWER_ROLES %}
+          <td class="text-end">
+            {% if b.my_reservation == 'READY_FOR_PICKUP' %}
+              <form class="d-inline" method="post" action="{{ url_for('borrow', isbn=b.isbn) }}">
+                {{ csrf_input() }}<input type="hidden" name="next" value="{{ request.full_path.rstrip('?') }}">
+                <button class="btn btn-sm btn-success">Borrow reserved copy</button>
+              </form>
+            {% elif b.available_copies > 0 %}
+              <form class="d-inline" method="post" action="{{ url_for('borrow', isbn=b.isbn) }}">
+                {{ csrf_input() }}<input type="hidden" name="next" value="{{ request.full_path.rstrip('?') }}">
+                <button class="btn btn-sm btn-primary">Borrow</button>
+              </form>
+            {% elif b.my_reservation == 'WAITING' %}
+              <span class="badge text-bg-info">You are in the queue</span>
+            {% elif b.total_copies > 0 %}
+              <form class="d-inline" method="post" action="{{ url_for('reserve', isbn=b.isbn) }}">
+                {{ csrf_input() }}<input type="hidden" name="next" value="{{ request.full_path.rstrip('?') }}">
+                <button class="btn btn-sm btn-outline-primary">Reserve</button>
+              </form>
+            {% endif %}
+          </td>
+          {% endif %}
+        </tr>
+        {% else %}
+        <tr><td colspan="5" class="text-center text-muted py-4">No books match your search.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,191 @@
+{% extends "base.html" %}
+{% block title %}My account{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-end mb-3">
+  <div>
+    <h1 class="h3 mb-1">{{ current_user.full_name }}</h1>
+    <div class="text-muted">
+      {{ current_user.role|capitalize }} &middot; {{ current_user.university_code }}
+      {% if current_user.department_major %}&middot; {{ current_user.department_major }}{% endif %}
+    </div>
+  </div>
+</div>
+
+{% if eligibility.blocked %}
+<div class="alert alert-warning">
+  <strong>Borrowing, renewing and reserving are blocked.</strong> {{ eligibility.reasons|join(' ') }}
+</div>
+{% endif %}
+
+<div class="row g-3 mb-4">
+  <div class="col-sm-4">
+    <div class="card h-100"><div class="card-body">
+      <div class="text-muted small">Active loans</div>
+      <div class="stat-value">{{ active_loans|length }} / {{ policy.max_active_loans }}</div>
+      <div class="small text-muted">{{ policy.loan_days }} days per loan</div>
+    </div></div>
+  </div>
+  <div class="col-sm-4">
+    <div class="card h-100"><div class="card-body">
+      <div class="text-muted small">Unpaid fines</div>
+      <div class="stat-value {{ 'text-danger' if eligibility.unpaid_total > 35 }}">{{ '%.2f'|format(eligibility.unpaid_total) }} SAR</div>
+      <div class="small text-muted">Borrowing is blocked above 35.00 SAR</div>
+    </div></div>
+  </div>
+  <div class="col-sm-4">
+    <div class="card h-100"><div class="card-body">
+      <div class="text-muted small">Account status</div>
+      <div class="stat-value {{ 'text-danger' if eligibility.blocked else 'text-success' }}">
+        {{ 'Blocked' if eligibility.blocked else 'In good standing' }}
+      </div>
+      <div class="small text-muted">All times are shown in UTC</div>
+    </div></div>
+  </div>
+</div>
+
+<div class="card shadow-sm mb-4">
+  <div class="card-header">Current loans</div>
+  <div class="table-responsive">
+    <table class="table mb-0">
+      <thead><tr><th>Title</th><th>Barcode</th><th>Due</th><th>Status</th><th class="text-end">Action</th></tr></thead>
+      <tbody>
+        {% for l in active_loans %}
+        <tr>
+          <td><div class="fw-semibold">{{ l.title }}</div><div class="small text-muted">{{ l.author }}</div></td>
+          <td>{{ l.barcode }}</td>
+          <td>{{ l.due_date }}</td>
+          <td>
+            {% if l.is_overdue %}
+              <span class="badge text-bg-danger">Overdue</span>
+              <div class="small text-muted">Fine if returned now: {{ '%.2f'|format(l.projected_fine) }} SAR</div>
+            {% else %}
+              <span class="badge text-bg-success">On loan</span>
+            {% endif %}
+            {% if l.renewal_count %}<span class="badge text-bg-secondary">Renewed</span>{% endif %}
+          </td>
+          <td class="text-end">
+            <form method="post" action="{{ url_for('renew', loan_id=l.loan_id) }}">
+              {{ csrf_input() }}
+              <button class="btn btn-sm btn-outline-primary" {{ 'disabled' if not l.can_renew }}>Renew</button>
+            </form>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5" class="text-center text-muted py-4">You have no books on loan.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card shadow-sm mb-4">
+  <div class="card-header">Reservations</div>
+  <div class="table-responsive">
+    <table class="table mb-0">
+      <thead><tr><th>Title</th><th>Status</th><th>Reserved on</th><th class="text-end">Action</th></tr></thead>
+      <tbody>
+        {% for r in reservations %}
+        <tr>
+          <td><div class="fw-semibold">{{ r.title }}</div><div class="small text-muted">{{ r.author }}</div></td>
+          <td>
+            {% if r.status == 'READY_FOR_PICKUP' %}
+              <span class="badge text-bg-success">Ready for pickup</span>
+              <div class="small text-muted">Borrow it before {{ r.expires_at }}</div>
+            {% else %}
+              <span class="badge text-bg-info">Waiting</span>
+              <div class="small text-muted">Position {{ r.queue_position }} in the queue</div>
+            {% endif %}
+          </td>
+          <td>{{ r.created_at }}</td>
+          <td class="text-end">
+            {% if r.status == 'READY_FOR_PICKUP' %}
+            <form class="d-inline" method="post" action="{{ url_for('borrow', isbn=r.isbn) }}">
+              {{ csrf_input() }}<input type="hidden" name="next" value="{{ url_for('dashboard') }}">
+              <button class="btn btn-sm btn-success">Borrow now</button>
+            </form>
+            {% endif %}
+            <form class="d-inline" method="post" action="{{ url_for('cancel_reservation', reservation_id=r.reservation_id) }}">
+              {{ csrf_input() }}
+              <button class="btn btn-sm btn-outline-secondary">Cancel</button>
+            </form>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="4" class="text-center text-muted py-4">You have no active reservations.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-6">
+    <div class="card shadow-sm h-100">
+      <div class="card-header">Fines</div>
+      <div class="table-responsive">
+        <table class="table mb-0">
+          <thead><tr><th>Title</th><th>Amount</th><th>Status</th></tr></thead>
+          <tbody>
+            {% for f in fines %}
+            <tr>
+              <td>{{ f.title }}<div class="small text-muted">Issued {{ f.issued_date }}</div></td>
+              <td>{{ '%.2f'|format(f.amount) }} SAR</td>
+              <td>
+                {% if f.status == 'UNPAID' %}<span class="badge text-bg-danger">Unpaid</span>
+                {% else %}<span class="badge text-bg-secondary">Paid</span>{% endif %}
+              </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="3" class="text-center text-muted py-4">No fines.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="card-footer bg-white small text-muted">Fines are paid at the library desk.</div>
+    </div>
+  </div>
+
+  <div class="col-lg-6" id="notifications">
+    <div class="card shadow-sm h-100">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <span>Notifications</span>
+        {% if unread_count %}
+        <form method="post" action="{{ url_for('mark_notifications_read') }}">
+          {{ csrf_input() }}<input type="hidden" name="next" value="{{ url_for('dashboard') }}">
+          <button class="btn btn-sm btn-outline-secondary">Mark all as read</button>
+        </form>
+        {% endif %}
+      </div>
+      <ul class="list-group list-group-flush">
+        {% for n in notifications %}
+        <li class="list-group-item {{ 'bg-warning-subtle' if not n.is_read }}">
+          <div>{{ n.message }}</div>
+          <div class="small text-muted">{{ n.sent_at }} UTC</div>
+        </li>
+        {% else %}
+        <li class="list-group-item text-center text-muted py-4">No notifications.</li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+</div>
+
+{% if history %}
+<div class="card shadow-sm mt-4">
+  <div class="card-header">Recently returned</div>
+  <div class="table-responsive">
+    <table class="table mb-0">
+      <thead><tr><th>Title</th><th>Borrowed</th><th>Returned</th><th>Fine</th></tr></thead>
+      <tbody>
+        {% for l in history %}
+        <tr>
+          <td>{{ l.title }}</td><td>{{ l.borrow_date }}</td><td>{{ l.return_date }}</td>
+          <td>{% if l.fine_amount %}{{ '%.2f'|format(l.fine_amount) }} SAR{% else %}-{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

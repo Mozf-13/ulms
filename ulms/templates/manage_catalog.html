@@ -1,0 +1,138 @@
+{% extends "base.html" %}
+{% block title %}Manage catalog{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
+  <h1 class="h3 mb-0">Manage catalog</h1>
+  <button class="btn btn-primary" type="button" data-bs-toggle="collapse" data-bs-target="#addBook"
+          aria-expanded="false" aria-controls="addBook">Add a book</button>
+</div>
+
+<div class="collapse mb-4" id="addBook">
+  <div class="card card-body shadow-sm">
+    <form class="row g-2" method="post" action="{{ url_for('manage_add_book') }}">
+      {{ csrf_input() }}
+      <div class="col-md-3"><label class="form-label" for="new_isbn">ISBN</label>
+        <input class="form-control" id="new_isbn" name="isbn" required></div>
+      <div class="col-md-5"><label class="form-label" for="new_title">Title</label>
+        <input class="form-control" id="new_title" name="title" required></div>
+      <div class="col-md-4"><label class="form-label" for="new_author">Author</label>
+        <input class="form-control" id="new_author" name="author" required></div>
+      <div class="col-md-4"><label class="form-label" for="new_category">Category</label>
+        <input class="form-control" id="new_category" name="category" required></div>
+      <div class="col-md-3"><label class="form-label" for="new_year">Publication year</label>
+        <input class="form-control" id="new_year" name="publication_year" type="number" min="1500"></div>
+      <div class="col-md-3"><label class="form-label" for="new_cost">Replacement cost (SAR)</label>
+        <input class="form-control" id="new_cost" name="replacement_cost" type="number" step="0.01" min="0.01" value="100.00"></div>
+      <div class="col-md-2 d-flex align-items-end"><button class="btn btn-primary w-100">Save book</button></div>
+    </form>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-5">
+    <div class="card shadow-sm">
+      <div class="card-body pb-2">
+        <form class="d-flex gap-2" method="get" action="{{ url_for('manage_catalog') }}">
+          <input class="form-control form-control-sm" name="q" value="{{ q }}" placeholder="Filter books" aria-label="Filter books">
+          <button class="btn btn-sm btn-outline-secondary">Filter</button>
+        </form>
+      </div>
+      <div class="list-group list-group-flush">
+        {% for b in books %}
+        <a class="list-group-item list-group-item-action {{ 'active' if selected and selected.isbn == b.isbn }}"
+           href="{{ url_for('manage_catalog', isbn=b.isbn, q=q or None) }}">
+          <div class="fw-semibold">{{ b.title }}</div>
+          <div class="small">{{ b.author|truncate(48) }} &middot; {{ b.available_copies }} of {{ b.total_copies }} available</div>
+        </a>
+        {% else %}
+        <div class="list-group-item text-muted text-center py-4">No books found.</div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-7">
+    {% if selected %}
+    <div class="card shadow-sm mb-4">
+      <div class="card-header">Book details &middot; ISBN {{ selected.isbn }}</div>
+      <div class="card-body">
+        <form class="row g-2" method="post" action="{{ url_for('manage_update_book', isbn=selected.isbn) }}">
+          {{ csrf_input() }}
+          <div class="col-12"><label class="form-label" for="e_title">Title</label>
+            <input class="form-control" id="e_title" name="title" value="{{ selected.title }}" required></div>
+          <div class="col-12"><label class="form-label" for="e_author">Author</label>
+            <input class="form-control" id="e_author" name="author" value="{{ selected.author }}" required></div>
+          <div class="col-md-5"><label class="form-label" for="e_category">Category</label>
+            <input class="form-control" id="e_category" name="category" value="{{ selected.category }}" required></div>
+          <div class="col-md-3"><label class="form-label" for="e_year">Year</label>
+            <input class="form-control" id="e_year" name="publication_year" type="number" min="1500" value="{{ selected.publication_year or '' }}"></div>
+          <div class="col-md-4"><label class="form-label" for="e_cost">Replacement cost (SAR)</label>
+            <input class="form-control" id="e_cost" name="replacement_cost" type="number" step="0.01" min="0.01" value="{{ '%.2f'|format(selected.replacement_cost) }}"></div>
+          <div class="col-12 d-flex gap-2">
+            <button class="btn btn-primary">Save changes</button>
+          </div>
+        </form>
+        <form class="mt-3" method="post" action="{{ url_for('manage_delete_book', isbn=selected.isbn) }}"
+              onsubmit="return confirm('Delete this book and all of its copies?');">
+          {{ csrf_input() }}
+          <button class="btn btn-sm btn-outline-danger">Delete book</button>
+        </form>
+      </div>
+    </div>
+
+    <div class="card shadow-sm">
+      <div class="card-header">Copies ({{ selected.copies|length }})
+        {% if selected.waiting_count %}<span class="badge text-bg-info ms-2">{{ selected.waiting_count }} waiting in queue</span>{% endif %}
+      </div>
+      <div class="table-responsive">
+        <table class="table mb-0">
+          <thead><tr><th>Barcode</th><th>Condition</th><th>Status</th><th>Change status</th></tr></thead>
+          <tbody>
+            {% for c in selected.copies %}
+            <tr>
+              <td>{{ c.barcode }}</td>
+              <td>{{ c.condition|capitalize }}</td>
+              <td>
+                {% set colors = {'AVAILABLE': 'success', 'BORROWED': 'secondary', 'RESERVED': 'info', 'MAINTENANCE': 'warning', 'LOST': 'danger'} %}
+                <span class="badge text-bg-{{ colors[c.status] }}">{{ c.status|capitalize }}</span>
+                {% if c.borrower_name %}<div class="small text-muted">{{ c.borrower_name }}, due {{ c.due_date }}</div>{% endif %}
+              </td>
+              <td>
+                {% if c.status in ['AVAILABLE', 'MAINTENANCE', 'LOST'] %}
+                <form class="d-flex gap-1" method="post" action="{{ url_for('manage_copy_status', copy_id=c.copy_id) }}">
+                  {{ csrf_input() }}<input type="hidden" name="isbn" value="{{ selected.isbn }}">
+                  <select class="form-select form-select-sm" name="status" aria-label="New status">
+                    {% for s in ['AVAILABLE', 'MAINTENANCE', 'LOST'] %}
+                    <option value="{{ s }}" {{ 'selected' if s == c.status }}>{{ s|capitalize }}</option>
+                    {% endfor %}
+                  </select>
+                  <button class="btn btn-sm btn-outline-secondary">Update</button>
+                </form>
+                {% else %}
+                <span class="small text-muted">Managed by loans and reservations</span>
+                {% endif %}
+              </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="4" class="text-center text-muted py-4">This title has no copies yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="card-body border-top">
+        <form class="row g-2" method="post" action="{{ url_for('manage_add_copy', isbn=selected.isbn) }}">
+          {{ csrf_input() }}
+          <div class="col-md-5"><input class="form-control form-control-sm" name="barcode" placeholder="New barcode" aria-label="New barcode" required></div>
+          <div class="col-md-4"><input class="form-control form-control-sm" name="condition" value="GOOD" aria-label="Condition"></div>
+          <div class="col-md-3"><button class="btn btn-sm btn-primary w-100">Add copy</button></div>
+        </form>
+      </div>
+    </div>
+    {% else %}
+    <div class="card card-body shadow-sm text-center text-muted py-5">
+      Select a book on the left to edit its details and manage its copies.
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
