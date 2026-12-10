@@ -6,7 +6,7 @@ An end-to-end Software Engineering Lab project implementing a role-based Univers
 * **Mohammed Alswat** — GitHub: [@Mozf-13](https://github.com/Mozf-13)
 * **Abdullah Alghamdi** — GitHub: [@Bogmd-7](https://github.com/Bogmd-7)
 
-**Course:** Software Engineering Lab | **Instructor:** Dr. Riyadh Abd Mullah | **Year:** 2026
+**Course:** Software Engineering final Lab | **Instructor:** Dr. Riyadh Abd Mullah | **Year:** 2026
 
 ---
 
