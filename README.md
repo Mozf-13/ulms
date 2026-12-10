@@ -25,17 +25,9 @@ An end-to-end Software Engineering Lab project implementing a role-based Univers
 ---
 
 ## Quick Start
-1. Navigate to the source folder and install dependencies:
-   ```bash
-   cd ulms
-   pip install flask pytest
-Run the application:
-
-Bash
-python app.py
-Open http://127.0.0.1:5000 in your browser.
-
-Run automated QA tests (10/10 passing):
-
-Bash
-pytest
+```bash
+cd ulms
+pip install flask pytest
+python app.py   # Run web app at http://127.0.0.1:5000
+pytest          # Run 10/10 automated QA tests
+```
