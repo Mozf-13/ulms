@@ -3,8 +3,8 @@
 An end-to-end Software Engineering Lab project implementing a role-based University Library Management System using **Python (Flask)**, **Bootstrap 5**, and a **3NF SQLite 3** relational database with automated overdue penalty triggers.
 
 ## Team Members
-* **Mohammed Alswat** (`2541426`) — GitHub: [@Mozf-13](https://github.com/Mozf-13)
-* **Abdullah Alghamdi** (`2542116`) — GitHub: [@Bogmd-7](https://github.com/Bogmd-7)
+* **Mohammed Alswat** — GitHub: [@Mozf-13](https://github.com/Mozf-13)
+* **Abdullah Alghamdi** — GitHub: [@Bogmd-7](https://github.com/Bogmd-7)
 
 **Course:** Software Engineering Lab | **Instructor:** Dr. Riyadh Abd Mullah | **Year:** 2026
 
@@ -29,3 +29,13 @@ An end-to-end Software Engineering Lab project implementing a role-based Univers
    ```bash
    cd ulms
    pip install flask pytest
+Run the application:
+
+Bash
+python app.py
+Open http://127.0.0.1:5000 in your browser.
+
+Run automated QA tests (10/10 passing):
+
+Bash
+pytest
